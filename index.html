@@ -423,6 +423,7 @@ audio.addEventListener('play',()=>$('playBtn').textContent='Ⅱ');
 audio.addEventListener('pause',()=>$('playBtn').textContent='▶');
 
 function syncRainUI(){
+ document.body.classList.toggle('rain-visual',raining);
  const label=raining?'☔ Chuva: ligada':'☔ Chuva: desligada';
  $('rainButton').textContent=raining?'☔　Som de chuva: ligado':'☔　Som de chuva: desligado';
  $('playerRain').textContent=label;
