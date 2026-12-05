@@ -1,0 +1,18 @@
+name: Validate BLUE HOUR HTML
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - ".github/workflows/validate.yml"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check embedded JavaScript syntax
+        run: |
+          node -e 'const fs=require("fs"); const html=fs.readFileSync("index.html","utf8"); const start=html.indexOf("<script>"); const end=html.lastIndexOf("</script>"); if(start<0||end<0||end<=start) throw new Error("Script block not found"); new Function(html.slice(start+8,end)); console.log("JavaScript syntax OK");'
