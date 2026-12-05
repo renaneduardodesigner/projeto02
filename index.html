@@ -585,7 +585,7 @@ async function playPersonalLocalFile(index){
  }
 }
 $('personalLocalFiles').addEventListener('change',event=>{
- personalLocalFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('audio/')||/\\.(mp3|m4a|aac|ogg|wav|flac)$/i.test(file.name));
+ personalLocalFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('audio/')||/\.(mp3|m4a|aac|ogg|wav|flac)$/i.test(file.name));
  renderPersonalLocalFiles();
  $('personalLocalStatus').textContent=personalLocalFiles.length+' arquivo(s) carregado(s) nesta sessão. Se fechar a página, selecione-os novamente.';
 });
