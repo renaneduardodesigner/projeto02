@@ -216,6 +216,14 @@ input[type=range]{accent-color:#b9ddff}
     <div id="personalVideoHost"><div class="empty">O player oficial da faixa selecionada aparecerá aqui.</div></div>
     <div id="personalVideoControls"><button id="personalPrev" type="button">← Anterior</button><button id="personalNext" class="primary" type="button">Próxima →</button><button id="personalRepeat" type="button" aria-pressed="false">↻ Repetir: faixa</button><a id="personalWatchOnYouTube" class="yt-search" href="https://www.youtube.com/" target="_blank" rel="noopener">Abrir no YouTube</a></div>
     <p id="personalVideoHint">Reprodução pelo player oficial do YouTube, incorporado nesta página. Se o proprietário bloquear a incorporação, o YouTube mostrará o aviso correspondente. A reprodução depende das permissões de incorporação e da disponibilidade regional do YouTube.</p>
+    <div style="margin-top:18px;padding:14px;border:1px solid #29445e;border-radius:13px;background:#0b1b2b">
+     <strong style="display:block;margin-bottom:8px">Músicas do seu aparelho — modo offline</strong>
+     <p style="font-size:.76rem;color:#9bb1c7;line-height:1.55;margin:0 0 10px">Escolha arquivos de áudio salvos no celular ou computador. Eles tocam aqui mesmo sem internet e não são enviados ao GitHub.</p>
+     <input id="personalLocalFiles" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple style="display:block;width:100%;max-width:100%;font-size:.78rem;color:#c9dced;margin:8px 0 12px">
+     <div id="personalLocalList" style="display:grid;gap:7px"></div>
+     <audio id="personalLocalAudio" controls preload="metadata" style="display:none;width:100%;margin-top:12px"></audio>
+     <p id="personalLocalStatus" aria-live="polite" style="font-size:.72rem;color:#91a9c1;line-height:1.5;margin:10px 0 0">Nenhum arquivo local selecionado.</p>
+    </div>
    </section>
    <div class="note" style="margin-top:14px">
     <strong>Sobre faixas completas:</strong> a busca principal prioriza streams completos do Audius, Jamendo, Internet Archive e Wikimedia Commons. Pré-visualizações de 30 segundos foram retiradas dos resultados para não interromper sua música no meio. A disponibilidade depende do catálogo e da licença de cada faixa.
@@ -531,6 +539,57 @@ let personalRepeat='one';
 let personalYTPlayer=null;
 let personalYTReady=false;
 let personalYTLoading=false;
+let personalLocalFiles=[];
+let personalLocalObjectUrl=null;
+function renderPersonalLocalFiles(){
+ const list=$('personalLocalList');
+ list.innerHTML='';
+ if(!personalLocalFiles.length){
+  list.innerHTML='<div class="empty">Selecione arquivos de áudio acima para montar sua playlist offline.</div>';
+  return;
+ }
+ personalLocalFiles.forEach((file,index)=>{
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #203b54;border-radius:9px;background:#102238';
+  const name=document.createElement('span');
+  name.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;color:#e6f2fc';
+  name.textContent=file.name;
+  const play=document.createElement('button');
+  play.type='button';play.className='yt-search';play.textContent='▶ Tocar';
+  play.addEventListener('click',()=>playPersonalLocalFile(index));
+  row.append(name,play);list.appendChild(row);
+ });
+}
+async function playPersonalLocalFile(index){
+ const file=personalLocalFiles[index];
+ if(!file)return;
+ const player=$('personalLocalAudio');
+ if(personalLocalObjectUrl)URL.revokeObjectURL(personalLocalObjectUrl);
+ personalLocalObjectUrl=URL.createObjectURL(file);
+ if(personalYTPlayer&&typeof personalYTPlayer.destroy==='function'){
+  try{personalYTPlayer.destroy();}catch(e){}
+  personalYTPlayer=null;
+ }
+ $('personalVideoHost').innerHTML='<div class="empty">Reprodução de arquivo local selecionado.</div>';
+ $('personalVideoLabel').textContent=file.name;
+ $('personalWatchOnYouTube').style.display='none';
+ $('personalVideoHint').textContent='Tocando um arquivo escolhido no seu aparelho. Nenhum envio foi feito.';
+ player.style.display='block';
+ player.src=personalLocalObjectUrl;
+ player.load();
+ try{
+  await player.play();
+  $('personalLocalStatus').textContent='Reproduzindo: '+file.name;
+ }catch(error){
+  $('personalLocalStatus').textContent='O navegador não iniciou a reprodução. Toque em ▶ no controle de áudio ou escolha outro formato.';
+ }
+}
+$('personalLocalFiles').addEventListener('change',event=>{
+ personalLocalFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('audio/')||/\\.(mp3|m4a|aac|ogg|wav|flac)$/i.test(file.name));
+ renderPersonalLocalFiles();
+ $('personalLocalStatus').textContent=personalLocalFiles.length+' arquivo(s) carregado(s) nesta sessão. Se fechar a página, selecione-os novamente.';
+});
+renderPersonalLocalFiles();
 function loadYouTubeAPI(){
  if(window.YT&&typeof window.YT.Player==='function')return Promise.resolve();
  if(window.__blueHourYTLoading)return window.__blueHourYTLoading;
