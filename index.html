@@ -105,6 +105,9 @@ input[type=range]{accent-color:#b9ddff}
 .yt-track a.yt-search{display:inline-flex;align-items:center;text-decoration:none}
 @media(max-width:650px){.yt-track{grid-template-columns:1fr}.yt-track>span:last-child{justify-content:flex-start!important}.embed-panel{padding:13px}}
 
+body.rain-visual::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:8;opacity:.13;background-image:repeating-linear-gradient(102deg,transparent 0 18px,#b9ddff 19px,transparent 20px 34px),repeating-linear-gradient(102deg,transparent 0 48px,#8fc8fa 49px,transparent 50px 75px);background-size:100% 100%;animation:blueHourRain .7s linear infinite}
+@keyframes blueHourRain{from{background-position:0 -100px,12px -180px}to{background-position:-12px 100px,-5px 180px}}
+@media(prefers-reduced-motion:reduce){body.rain-visual::before{animation:none}}
 </style>
 
 <style id="playlist-only-mode">
@@ -216,14 +219,16 @@ input[type=range]{accent-color:#b9ddff}
     <div id="personalVideoHost"><div class="empty">O player oficial da faixa selecionada aparecerá aqui.</div></div>
     <div id="personalVideoControls"><button id="personalPrev" type="button">← Anterior</button><button id="personalNext" class="primary" type="button">Próxima →</button><button id="personalRepeat" type="button" aria-pressed="false">↻ Repetir: faixa</button><a id="personalWatchOnYouTube" class="yt-search" href="https://www.youtube.com/" target="_blank" rel="noopener">Abrir no YouTube</a></div>
     <p id="personalVideoHint">Reprodução pelo player oficial do YouTube, incorporado nesta página. Se o proprietário bloquear a incorporação, o YouTube mostrará o aviso correspondente. A reprodução depende das permissões de incorporação e da disponibilidade regional do YouTube.</p>
-    <div style="margin-top:18px;padding:14px;border:1px solid #29445e;border-radius:13px;background:#0b1b2b">
-     <strong style="display:block;margin-bottom:8px">Músicas do seu aparelho — modo offline</strong>
-     <p style="font-size:.76rem;color:#9bb1c7;line-height:1.55;margin:0 0 10px">Escolha arquivos de áudio salvos no celular ou computador. Eles tocam aqui mesmo sem internet e não são enviados ao GitHub.</p>
+    <div class="local-library" style="margin-top:18px;padding:16px;border:1px solid #29445e;border-radius:13px;background:#0b1b2b">
+     <strong style="display:block;margin-bottom:8px">Sua biblioteca particular — funciona offline</strong>
+     <p style="font-size:.76rem;color:#9bb1c7;line-height:1.55;margin:0 0 10px">Importe os arquivos completos que você já possui. O BLUE HOUR guarda a biblioteca neste navegador, sem enviar suas músicas à internet. Na primeira vez, importe os arquivos; depois eles ficam salvos neste aparelho.</p>
      <input id="personalLocalFiles" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple style="display:block;width:100%;max-width:100%;font-size:.78rem;color:#c9dced;margin:8px 0 12px">
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px"><button id="localPrev" type="button" class="yt-search">← Anterior</button><button id="localNext" type="button" class="yt-search">Próxima →</button><button id="localClear" type="button" class="yt-search">Apagar biblioteca</button></div>
      <div id="personalLocalList" style="display:grid;gap:7px"></div>
      <audio id="personalLocalAudio" controls preload="metadata" style="display:none;width:100%;margin-top:12px"></audio>
-     <p id="personalLocalStatus" aria-live="polite" style="font-size:.72rem;color:#91a9c1;line-height:1.5;margin:10px 0 0">Nenhum arquivo local selecionado.</p>
+     <p id="personalLocalStatus" aria-live="polite" style="font-size:.72rem;color:#91a9c1;line-height:1.5;margin:10px 0 0">Nenhum arquivo importado ainda.</p>
     </div>
+
    </section>
    <div class="note" style="margin-top:14px">
     <strong>Sobre faixas completas:</strong> a busca principal prioriza streams completos do Audius, Jamendo, Internet Archive e Wikimedia Commons. Pré-visualizações de 30 segundos foram retiradas dos resultados para não interromper sua música no meio. A disponibilidade depende do catálogo e da licença de cada faixa.
@@ -539,57 +544,19 @@ let personalRepeat='one';
 let personalYTPlayer=null;
 let personalYTReady=false;
 let personalYTLoading=false;
-let personalLocalFiles=[];
-let personalLocalObjectUrl=null;
-function renderPersonalLocalFiles(){
- const list=$('personalLocalList');
- list.innerHTML='';
- if(!personalLocalFiles.length){
-  list.innerHTML='<div class="empty">Selecione arquivos de áudio acima para montar sua playlist offline.</div>';
-  return;
- }
- personalLocalFiles.forEach((file,index)=>{
-  const row=document.createElement('div');
-  row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #203b54;border-radius:9px;background:#102238';
-  const name=document.createElement('span');
-  name.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;color:#e6f2fc';
-  name.textContent=file.name;
-  const play=document.createElement('button');
-  play.type='button';play.className='yt-search';play.textContent='▶ Tocar';
-  play.addEventListener('click',()=>playPersonalLocalFile(index));
-  row.append(name,play);list.appendChild(row);
- });
-}
-async function playPersonalLocalFile(index){
- const file=personalLocalFiles[index];
- if(!file)return;
- const player=$('personalLocalAudio');
- if(personalLocalObjectUrl)URL.revokeObjectURL(personalLocalObjectUrl);
- personalLocalObjectUrl=URL.createObjectURL(file);
- if(personalYTPlayer&&typeof personalYTPlayer.destroy==='function'){
-  try{personalYTPlayer.destroy();}catch(e){}
-  personalYTPlayer=null;
- }
- $('personalVideoHost').innerHTML='<div class="empty">Reprodução de arquivo local selecionado.</div>';
- $('personalVideoLabel').textContent=file.name;
- $('personalWatchOnYouTube').style.display='none';
- $('personalVideoHint').textContent='Tocando um arquivo escolhido no seu aparelho. Nenhum envio foi feito.';
- player.style.display='block';
- player.src=personalLocalObjectUrl;
- player.load();
- try{
-  await player.play();
-  $('personalLocalStatus').textContent='Reproduzindo: '+file.name;
- }catch(error){
-  $('personalLocalStatus').textContent='O navegador não iniciou a reprodução. Toque em ▶ no controle de áudio ou escolha outro formato.';
- }
-}
-$('personalLocalFiles').addEventListener('change',event=>{
- personalLocalFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('audio/')||/\.(mp3|m4a|aac|ogg|wav|flac)$/i.test(file.name));
- renderPersonalLocalFiles();
- $('personalLocalStatus').textContent=personalLocalFiles.length+' arquivo(s) carregado(s) nesta sessão. Se fechar a página, selecione-os novamente.';
-});
-renderPersonalLocalFiles();
+let personalLocalFiles=[],personalLocalObjectUrl=null,personalLocalCurrentIndex=-1,personalLocalDb=null;
+function openPersonalLocalDb(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('IndexedDB indisponível'));return;}const req=indexedDB.open('blue-hour-private-library',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('tracks'))req.result.createObjectStore('tracks',{keyPath:'id'});};req.onsuccess=()=>{personalLocalDb=req.result;resolve(personalLocalDb);};req.onerror=()=>reject(req.error);});}
+function localDbRequest(mode,method,value){return new Promise((resolve,reject)=>{if(!personalLocalDb){reject(new Error('Biblioteca não inicializada'));return;}const tx=personalLocalDb.transaction('tracks',mode),store=tx.objectStore('tracks'),req=value===undefined?store[method]():store[method](value);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function renderPersonalLocalFiles(){const list=$('personalLocalList');list.innerHTML='';if(!personalLocalFiles.length){list.innerHTML='<div class="empty">Sua biblioteca está vazia. Importe os arquivos de áudio que você já possui para ouvi-los aqui, mesmo sem internet.</div>';return;}personalLocalFiles.forEach((item,index)=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #203b54;border-radius:9px;background:#102238';const name=document.createElement('span');name.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;color:#e6f2fc';name.textContent=item.name;const actions=document.createElement('span');actions.style.cssText='display:flex;gap:6px;flex-shrink:0';const play=document.createElement('button');play.type='button';play.className='yt-search';play.textContent='▶ Tocar';play.onclick=()=>playPersonalLocalFile(index);const remove=document.createElement('button');remove.type='button';remove.className='yt-search';remove.textContent='✕';remove.setAttribute('aria-label','Remover '+item.name);remove.onclick=()=>removePersonalLocalFile(index);actions.append(play,remove);row.append(name,actions);list.appendChild(row);});}
+async function loadPersonalLocalLibrary(){try{await openPersonalLocalDb();personalLocalFiles=await localDbRequest('readonly','getAll')||[];personalLocalFiles.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderPersonalLocalFiles();$('personalLocalStatus').textContent=personalLocalFiles.length+' música(s) guardada(s) neste navegador.';}catch(error){renderPersonalLocalFiles();$('personalLocalStatus').textContent='Este navegador não permitiu salvar a biblioteca. Você pode tentar importar novamente ou abrir o HTML em outro navegador.';}}
+async function playPersonalLocalFile(index){const item=personalLocalFiles[index];if(!item)return;const player=$('personalLocalAudio');if(personalLocalObjectUrl)URL.revokeObjectURL(personalLocalObjectUrl);personalLocalObjectUrl=URL.createObjectURL(item.blob);if(personalYTPlayer&&typeof personalYTPlayer.destroy==='function'){try{personalYTPlayer.destroy();}catch(e){}personalYTPlayer=null;}player.style.display='block';player.src=personalLocalObjectUrl;player.load();personalLocalCurrentIndex=index;$('personalVideoHost').innerHTML='<div class="empty">Reprodução da sua biblioteca local.</div>';$('personalVideoLabel').textContent=item.name;$('personalWatchOnYouTube').style.display='none';$('personalVideoHint').textContent='Arquivo local: reprodução direta, sem conexão com a internet.';try{await player.play();$('personalLocalStatus').textContent='Tocando: '+item.name;}catch(error){$('personalLocalStatus').textContent='Arquivo carregado. Toque em ▶ no controle de áudio para iniciar.';}}
+async function removePersonalLocalFile(index){const item=personalLocalFiles[index];if(!item)return;try{await localDbRequest('readwrite','delete',item.id);}catch(e){}if(personalLocalCurrentIndex===index){$('personalLocalAudio').pause();$('personalLocalAudio').removeAttribute('src');personalLocalCurrentIndex=-1;}personalLocalFiles.splice(index,1);renderPersonalLocalFiles();$('personalLocalStatus').textContent='Arquivo removido da biblioteca deste navegador.';}
+$('personalLocalFiles').addEventListener('change',async event=>{const files=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('audio/')||/\.(mp3|m4a|aac|ogg|wav|flac)$/i.test(file.name));if(!files.length){$('personalLocalStatus').textContent='Nenhum arquivo de áudio compatível foi selecionado.';return;}try{if(!personalLocalDb)await openPersonalLocalDb();for(const file of files){const id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now()+'-'+Math.random().toString(16).slice(2));await localDbRequest('readwrite','put',{id,name:file.name,type:file.type||'audio/*',blob:file,addedAt:Date.now()});}personalLocalFiles=await localDbRequest('readonly','getAll')||[];personalLocalFiles.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));renderPersonalLocalFiles();$('personalLocalStatus').textContent=files.length+' arquivo(s) importado(s) e guardado(s) neste navegador.';}catch(error){$('personalLocalStatus').textContent='Não foi possível guardar os arquivos. Verifique espaço disponível e permissões do navegador.';}event.target.value='';});
+$('localPrev').onclick=()=>{if(personalLocalFiles.length)playPersonalLocalFile((personalLocalCurrentIndex-1+personalLocalFiles.length)%personalLocalFiles.length);};
+$('localNext').onclick=()=>{if(personalLocalFiles.length)playPersonalLocalFile((personalLocalCurrentIndex+1)%personalLocalFiles.length);};
+$('localClear').onclick=async()=>{if(personalLocalDb){try{await localDbRequest('readwrite','clear');}catch(e){}}$('personalLocalAudio').pause();$('personalLocalAudio').removeAttribute('src');personalLocalCurrentIndex=-1;personalLocalFiles=[];renderPersonalLocalFiles();$('personalLocalStatus').textContent='Biblioteca local apagada deste navegador.';};
+$('personalLocalAudio').addEventListener('ended',()=>{if(personalLocalFiles.length&&personalLocalCurrentIndex>=0)playPersonalLocalFile((personalLocalCurrentIndex+1)%personalLocalFiles.length);});
+loadPersonalLocalLibrary();
 function loadYouTubeAPI(){
  if(window.YT&&typeof window.YT.Player==='function')return Promise.resolve();
  if(window.__blueHourYTLoading)return window.__blueHourYTLoading;
